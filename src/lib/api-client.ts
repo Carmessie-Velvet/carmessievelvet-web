@@ -100,7 +100,11 @@ export async function apiFetch<T>(
     response = await fetch(`${base}${path}`, {
       ...rest,
       headers: {
-        "Content-Type": "application/json",
+        // A FormData body needs the browser to set its own multipart
+        // boundary, so the JSON content type is only for everything else.
+        ...(typeof FormData !== "undefined" && rest.body instanceof FormData
+          ? {}
+          : { "Content-Type": "application/json" }),
         ...(session ? { Authorization: `Bearer ${session.accessToken}` } : {}),
         ...headers,
       },

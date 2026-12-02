@@ -19,6 +19,7 @@ export function OrderDetailCard({ order: orderProp }: { order: Order }) {
   // (e.g. a refetch), but otherwise this component owns its own updates.
   const [order, setOrder] = useState(orderProp);
   useEffect(() => setOrder(orderProp), [orderProp]);
+  const address = order.shippingAddress;
 
   return (
     <div className="border border-sand bg-paper p-6">
@@ -93,10 +94,17 @@ export function OrderDetailCard({ order: orderProp }: { order: Order }) {
         )}
         <div className="flex justify-between text-ink-muted">
           <span>
-            Envío: {formatShippingMethodCode(order.shippingMethod)}
-            {order.shippingMethodDescription ? ` (${order.shippingMethodDescription})` : ""}
+            {order.shippingMethod
+              ? `Envío: ${formatShippingMethodCode(order.shippingMethod)}${
+                  order.shippingMethodDescription ? ` (${order.shippingMethodDescription})` : ""
+                }`
+              : "Envío"}
           </span>
-          <span>{formatCurrency(order.shippingTotal, order.currency.toUpperCase())}</span>
+          <span>
+            {order.shippingMethod
+              ? formatCurrency(order.shippingTotal, order.currency.toUpperCase())
+              : "Se define al liquidar"}
+          </span>
         </div>
         <div className="flex justify-between font-medium text-ink">
           <span>Total</span>
@@ -108,16 +116,24 @@ export function OrderDetailCard({ order: orderProp }: { order: Order }) {
         <h2 className="text-xs font-medium uppercase tracking-[0.16em] text-ink-muted">
           Dirección de envío
         </h2>
-        <p className="mt-2 text-sm text-ink">{order.shippingAddress.fullName}</p>
-        <p className="text-sm text-ink-muted">
-          {order.shippingAddress.street} {order.shippingAddress.extNumber}
-          {order.shippingAddress.intNumber ? `, Int. ${order.shippingAddress.intNumber}` : ""}
-          {order.shippingAddress.suburb ? `, ${order.shippingAddress.suburb}` : ""}
-        </p>
-        <p className="text-sm text-ink-muted">
-          {order.shippingAddress.city}, {order.shippingAddress.state}{" "}
-          {order.shippingAddress.postalCode}
-        </p>
+        {address ? (
+          <>
+            <p className="mt-2 text-sm text-ink">{address.fullName}</p>
+            <p className="text-sm text-ink-muted">
+              {address.street} {address.extNumber}
+              {address.intNumber ? `, Int. ${address.intNumber}` : ""}
+              {address.suburb ? `, ${address.suburb}` : ""}
+            </p>
+            <p className="text-sm text-ink-muted">
+              {address.city}, {address.state} {address.postalCode}
+            </p>
+          </>
+        ) : (
+          // Transfer reservations capture the address only when the balance is settled.
+          <p className="mt-2 text-sm text-ink-muted">
+            Se captura al liquidar tu pedido.
+          </p>
+        )}
       </div>
     </div>
   );
