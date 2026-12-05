@@ -4,6 +4,7 @@ import { useState } from "react";
 import { returnRequestService } from "@/services/return-request-service";
 import { getErrorMessage } from "@/lib/get-error-message";
 import { ApiError } from "@/lib/api-client";
+import { SUPPORT_EMAIL } from "@/lib/support-email";
 import { FormField } from "@/components/ui/FormField";
 import { buttonClasses } from "@/components/ui/Button";
 import { Spinner } from "@/components/ui/Spinner";
@@ -50,7 +51,7 @@ export function ReturnRequestForm({
         getErrorMessage(err, "No se pudo enviar tu solicitud. Intenta de nuevo en unos minutos.", {
           400:
             err instanceof ApiError && /DELIVERED/i.test(err.message)
-              ? "Solo podemos recibir solicitudes de devolución de pedidos ya entregados."
+              ? `Todavía no podemos recibir la devolución de este pedido. Si ya lo tienes contigo, escríbenos a ${SUPPORT_EMAIL}.`
               : "Verifica el número de pedido — debe verse como CM-000000.",
           404: "No encontramos un pedido con ese número y correo. Verifica que ambos sean correctos.",
           409: "Ya hay una solicitud de devolución pendiente para este pedido. Te contactaremos pronto por correo.",
