@@ -12,11 +12,17 @@ const REFUND_MODE_LABELS: Record<string, string> = {
   PARTIAL: "reembolso parcial",
 };
 
+// Shipping methods the carrier tracks, so their orders reach DELIVERED on
+// their own. Mirrors the API's `SHIPPING_AUTOMATED_METHOD_CODES` only to decide
+// whether to offer the button: the API is what accepts or rejects.
+const CARRIER_TRACKED_METHODS = ["EXPRESS"];
+
 // Shortcut to request a return without leaving the order-detail screen (the
 // order number/email are already known, so `ReturnRequestForm` skips those
-// two fields here) — the request itself is only offered while the order is
-// DELIVERED, mirroring the backend's own "only on a DELIVERED order" rule
-// (docs/API-FRONTEND.md sección 20). Rendered right below `OrderStatusStepper`.
+// two fields here). Offered when the order is DELIVERED, and also while it is
+// SHIPPED if it was shipped by hand (Estándar): the team doesn't mark those
+// delivered, so SHIPPED is as far as most of them get. Same rule as the API.
+// Rendered right below `OrderStatusStepper`.
 export function OrderReturnRequestSection({
   order,
   onOrderUpdate,
@@ -28,9 +34,9 @@ export function OrderReturnRequestSection({
 
   // A refund can happen with or without a return request ever existing (an
   // admin can refund a paid order directly via /cancel) — and *approving* a
-  // request itself moves `order.status` off DELIVERED to REFUNDED/
-  // PARTIALLY_REFUNDED, so this has to be checked before the DELIVERED gate
-  // below; gating it on DELIVERED the way the rest of this component does
+  // request itself moves `order.status` to REFUNDED/PARTIALLY_REFUNDED, so
+  // this has to be checked before the status gate below; gating it the way
+  // the rest of this component does
   // would make the refunded state unreachable the moment it actually
   // happens. `order.refundedAmount` is the always-present source of truth
   // (0 until a refund happens); `returnRequest.refundMode` just adds a
@@ -60,7 +66,11 @@ export function OrderReturnRequestSection({
     );
   }
 
-  if (order.status !== "DELIVERED") return null;
+  const shippedByHand =
+    order.status === "SHIPPED" &&
+    !CARRIER_TRACKED_METHODS.includes(order.shippingMethod.toUpperCase());
+
+  if (order.status !== "DELIVERED" && !shippedByHand) return null;
 
   const returnRequest = order.returnRequest;
 
@@ -112,8 +122,9 @@ export function OrderReturnRequestSection({
       ) : (
         <>
           <p className="mt-2 text-sm text-ink-muted">
-            Tienes 15 días naturales desde que recibiste tu pedido para solicitar un cambio o
-            reembolso.
+            {shippedByHand
+              ? "¿Ya lo recibiste? Tienes 15 días naturales desde que te llegó para solicitar un cambio o reembolso."
+              : "Tienes 15 días naturales desde que recibiste tu pedido para solicitar un cambio o reembolso."}
           </p>
           <button
             type="button"
