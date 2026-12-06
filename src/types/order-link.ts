@@ -38,6 +38,8 @@ export interface OrderLinkSummary {
   orderNumber: string;
   status: OrderStatus;
   customerName?: string;
+  /** False when the order was taken without an email: the balance form then asks for one. */
+  hasEmail: boolean;
   currency: string;
   items: OrderLinkItem[];
   subtotal: number;

@@ -191,7 +191,7 @@ export default function ApartadoPage({ params }: { params: Promise<{ token: stri
                 setShippingMethod(code);
                 setMethod(m);
               }}
-              needsEmail={false}
+              needsEmail={!s.hasEmail}
               email={email}
               onEmailChange={setEmail}
             />

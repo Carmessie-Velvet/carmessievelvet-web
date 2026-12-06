@@ -11,6 +11,7 @@ const DISALLOWED = [
   "/checkout/",
   "/cuenta",
   "/cuenta/",
+  "/apartado/",
   "/rastrear-pedido",
   "/reset-password",
   "/verify-email",
