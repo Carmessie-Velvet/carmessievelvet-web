@@ -61,6 +61,9 @@ export function OrderReturnRequestSection({
   }
 
   if (order.status !== "DELIVERED") return null;
+  // The return endpoint authorizes with folio + email, so an order with no
+  // email on file can't use this form.
+  if (!order.email) return null;
 
   const returnRequest = order.returnRequest;
 
@@ -105,7 +108,7 @@ export function OrderReturnRequestSection({
         <div className="mt-3">
           <ReturnRequestForm
             orderNumber={order.orderNumber}
-            email={order.email}
+            email={order.email ?? ""}
             onSubmitted={onOrderUpdate}
           />
         </div>

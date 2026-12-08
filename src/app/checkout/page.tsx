@@ -231,7 +231,9 @@ export default function CheckoutPage() {
         // "" or React warns about a controlled input receiving `null`.
         setAddress((prev) => {
           if (prev !== EMPTY_ADDRESS) return prev;
-          const source = mostRecent.shippingAddress;
+          const source = mostRecent?.shippingAddress;
+          // A transfer order doesn't carry an address until it's settled.
+          if (!source) return prev;
           return {
             fullName: source.fullName,
             phone: source.phone ?? "",
@@ -278,6 +280,7 @@ export default function CheckoutPage() {
   useEffect(() => {
     const postalCode = address.postalCode;
     if (!/^\d{5}$/.test(postalCode)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- resets derived lookup state when the CP stops being a full 5 digits
       setPostalCodeNotFound(false);
       setSuburbOptions([]);
       return;
@@ -1130,10 +1133,14 @@ function PaymentStep({
   onSuccess: (orderNumber: string) => void;
   onEditAddress: () => void;
 }) {
+  // A checkout order is always a Stripe one, which always has its address;
+  // the fallback only keeps the type honest (it's optional for transfers).
   const address = order.shippingAddress;
-  const addressSummary = `${address.fullName} — ${address.street} ${address.extNumber}${
-    address.intNumber ? `, Int. ${address.intNumber}` : ""
-  }, ${address.suburb}, ${address.city}, ${address.state} ${address.postalCode}`;
+  const addressSummary = address
+    ? `${address.fullName} — ${address.street} ${address.extNumber}${
+        address.intNumber ? `, Int. ${address.intNumber}` : ""
+      }, ${address.suburb}, ${address.city}, ${address.state} ${address.postalCode}`
+    : "";
 
   const stripePromise = useMemo(
     () => loadStripe(order.publishableKey),
@@ -1190,7 +1197,7 @@ function PaymentStep({
             // it from the shipping-method catalog — without this row the total
             // jumps past the subtotal with nothing to explain the difference.
             {
-              label: `Envío: ${formatShippingMethodCode(order.shippingMethod)}${
+              label: `Envío: ${formatShippingMethodCode(order.shippingMethod ?? "")}${
                 order.shippingMethodDescription ? ` (${order.shippingMethodDescription})` : ""
               }`,
               value: formatCurrency(order.shippingTotal, order.currency.toUpperCase()),
@@ -1239,7 +1246,7 @@ function PaymentForm({
     savePendingOrder({
       orderId: order.id,
       orderNumber: order.orderNumber,
-      email: order.email,
+      email: order.email ?? "",
       isAuthenticated,
       publishableKey: order.publishableKey,
     });
@@ -1281,7 +1288,7 @@ function PaymentForm({
       // Stripe right now and hands back the official CM- folio — no polling,
       // no fixed wait. If that call fails we still move on with the TMP- one.
       setIsConfirming(true);
-      const confirmed = await confirmOrderPayment(order.orderNumber, order.email);
+      const confirmed = await confirmOrderPayment(order.orderNumber, order.email ?? "");
       onSuccess(confirmed?.orderNumber ?? order.orderNumber);
       return;
     }

@@ -46,6 +46,7 @@ export function usePurchaseWindow(): PurchaseWindowState | null {
 
   useEffect(() => {
     if (!status) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- first tick runs now so the countdown does not wait 1s for its first paint
     setState(derivePurchaseWindowState(status));
     const tickId = setInterval(() => setState(derivePurchaseWindowState(status)), 1000);
     return () => clearInterval(tickId);

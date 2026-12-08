@@ -26,9 +26,12 @@ const STATIC_PAGES: Array<{
  * anti-pattern.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  // The catalog comes from the API at build/render time. If it is
+  // unreachable (first deploy before the API is up, an outage), fall back to
+  // the static pages instead of failing the whole build.
   const [products, categories] = await Promise.all([
-    productService.getAll(),
-    productService.getCategories(),
+    productService.getAll().catch(() => []),
+    productService.getCategories().catch(() => []),
   ]);
 
   const staticEntries: MetadataRoute.Sitemap = STATIC_PAGES.map((page) => ({

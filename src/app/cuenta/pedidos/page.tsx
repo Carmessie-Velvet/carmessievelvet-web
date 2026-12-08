@@ -43,6 +43,7 @@ function PedidosPageContent() {
   useEffect(() => {
     if (!isAuthenticated) return;
     let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loading flag for the fetch started right below
     setIsLoadingList(true);
     orderService
       .getMyOrdersPage(page, PAGE_SIZE)
@@ -96,6 +97,7 @@ function PedidosPageContent() {
   useEffect(() => {
     if (!selectedId) return;
     let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loading flag for the fetch started right below
     setIsLoadingDetail(true);
     orderService
       .getMyOrder(selectedId)

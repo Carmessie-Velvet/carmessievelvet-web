@@ -6,7 +6,16 @@ export type OrderStatus =
   | "DELIVERED"
   | "CANCELLED"
   | "REFUNDED"
-  | "PARTIALLY_REFUNDED";
+  | "PARTIALLY_REFUNDED"
+  // Bank-transfer reservations only (never Stripe) — see docs/TRANSFER-ORDERS-HANDOFF.md.
+  | "AWAITING_DEPOSIT"
+  | "DEPOSIT_UNDER_REVIEW"
+  | "RESERVED"
+  | "READY"
+  | "BALANCE_UNDER_REVIEW";
+
+export type OrderPaymentMode = "STRIPE" | "TRANSFER";
+export type OrderChannel = "WEB" | "WHATSAPP" | "INSTAGRAM" | "ADMIN";
 
 export interface ShippingAddress {
   fullName: string;
@@ -84,15 +93,22 @@ export interface Order {
   id: string;
   orderNumber: string;
   status: OrderStatus;
-  email: string;
-  shippingAddress: ShippingAddress;
+  /**
+   * Absent on a transfer order taken without an email. Every Stripe (web)
+   * order always has it, but never assume so — see `docs/API-FRONTEND.md` §7.
+   */
+  email?: string;
+  /** Absent on a transfer order until the balance is settled. */
+  shippingAddress?: ShippingAddress;
+  paymentMode?: OrderPaymentMode;
+  channel?: OrderChannel;
   currency: string;
   subtotal: number;
   discountTotal: number;
   shippingTotal: number;
   total: number;
-  /** Code of the chosen shipping method (see `ShippingService`). */
-  shippingMethod: string;
+  /** Code of the chosen shipping method (see `ShippingService`). Absent on a transfer order until the balance is settled. */
+  shippingMethod?: string;
   /** Snapshot of the method's description at purchase time — may be absent. */
   shippingMethodDescription?: string;
   /** Snapshot of the carrier name (e.g. "Estafeta") — may be absent on older orders. */

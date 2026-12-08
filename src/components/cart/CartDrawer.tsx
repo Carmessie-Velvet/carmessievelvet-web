@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import { useCart } from "@/context/cart-context";
 import { useWishlist } from "@/context/wishlist-context";
@@ -25,9 +25,13 @@ export function CartDrawer() {
   // hidden/shown), so a tab picked on a previous visit would otherwise stick
   // around — e.g. leaving it on "Favoritos" and later adding something to
   // the cart would reopen the drawer on the wrong tab.
-  useEffect(() => {
+  // Done during render (React's "adjust state when a value changes" pattern)
+  // so the reset lands in the same pass that opens the drawer.
+  const [wasOpen, setWasOpen] = useState(isDrawerOpen);
+  if (wasOpen !== isDrawerOpen) {
+    setWasOpen(isDrawerOpen);
     if (isDrawerOpen) setActiveTab("cart");
-  }, [isDrawerOpen]);
+  }
 
   return (
     <Sheet

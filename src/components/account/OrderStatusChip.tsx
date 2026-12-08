@@ -13,6 +13,12 @@ const TONE: Record<OrderStatus, string> = {
   CANCELLED: "bg-sand text-ink-muted",
   REFUNDED: "bg-sand text-ink-muted",
   PARTIALLY_REFUNDED: "bg-sand text-ink-muted",
+  // Transfer reservations: ember = waiting on someone, ink = the piece is held.
+  AWAITING_DEPOSIT: "bg-ember/10 text-ember",
+  DEPOSIT_UNDER_REVIEW: "bg-ember/10 text-ember",
+  RESERVED: "bg-ink text-cream-soft",
+  READY: "bg-velvet text-cream-soft",
+  BALANCE_UNDER_REVIEW: "bg-ember/10 text-ember",
 };
 
 export function OrderStatusChip({

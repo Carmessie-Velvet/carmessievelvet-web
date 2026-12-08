@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Suspense, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/context/auth-context";
 import { getErrorMessage } from "@/lib/get-error-message";
 import { passwordStrengthError } from "@/lib/validate-password";
@@ -24,7 +24,6 @@ export default function ResetPasswordPage() {
 }
 
 function ResetPasswordContent() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const { resetPassword } = useAuth();
   const token = searchParams.get("token");

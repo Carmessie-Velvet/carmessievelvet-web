@@ -13,4 +13,10 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   CANCELLED: "Cancelado",
   REFUNDED: "Reembolsado",
   PARTIALLY_REFUNDED: "Reembolsado parcialmente",
+  // Bank-transfer reservations (same wording the API uses in its emails).
+  AWAITING_DEPOSIT: "Esperando anticipo",
+  DEPOSIT_UNDER_REVIEW: "Anticipo por validar",
+  RESERVED: "Apartado",
+  READY: "Listo para liquidar",
+  BALANCE_UNDER_REVIEW: "Saldo por validar",
 };

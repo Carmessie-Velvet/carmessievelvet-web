@@ -272,6 +272,7 @@ function AddressForm({
   useEffect(() => {
     const postalCode = form.postalCode;
     if (!/^\d{5}$/.test(postalCode)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- resets derived lookup state when the CP stops being a full 5 digits
       setPostalCodeNotFound(false);
       setSuburbOptions([]);
       return;

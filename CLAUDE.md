@@ -248,3 +248,11 @@ Skills globales a usar durante el desarrollo:
 - `code-review` / `simplify` — pasadas de calidad sobre la capa de servicios y componentes.
 - `security-review` — antes de dar por shippeable cualquier formulario (checkout, newsletter), aunque el backend sea de otro equipo.
 - `design` (canvas) — opcional, para bocetar pantallas antes de codear.
+
+## Apartado (pedidos por transferencia): `/apartado/[token]`
+
+Página pública, sin login: el token del enlace es la única credencial (`GET /store/orders/link/:token`, `POST .../deposit-receipt`, `POST .../balance`; `services/order-link-service.ts`, `types/order-link.ts`, `components/apartado/`). Muestra el pedido, los datos bancarios, el estado y, en `READY`, el formulario de dirección + envío con el saldo desglosado (saldo + recargo + envío). Los plazos y el recargo salen de `summary.rules`, nunca escritos a mano. Un `404` genérico es "enlace no válido o vencido".
+
+- **No se indexa**: `app/apartado/layout.tsx` pone `robots: noindex` y `/apartado/` está en `DISALLOWED` de `robots.ts` — la URL con token es una credencial.
+- **Correo**: el resumen trae `hasEmail`; solo si es `false` el formulario del saldo pide un correo (opcional) para que le llegue la guía.
+- El comprobante se valida en el admin; el enlace se manda a la clienta por WhatsApp/correo desde ahí.
