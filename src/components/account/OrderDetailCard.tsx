@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Image from "next/image";
 import { OrderStatusChip } from "./OrderStatusChip";
 import { formatCurrency } from "@/lib/format-currency";
@@ -18,7 +18,13 @@ export function OrderDetailCard({ order: orderProp }: { order: Order }) {
   // card in place — kept in sync if the parent later passes fresher data
   // (e.g. a refetch), but otherwise this component owns its own updates.
   const [order, setOrder] = useState(orderProp);
-  useEffect(() => setOrder(orderProp), [orderProp]);
+  // Re-sync during render (React's "adjust state when a prop changes" pattern)
+  // instead of in an effect, which would paint one stale frame first.
+  const [syncedProp, setSyncedProp] = useState(orderProp);
+  if (syncedProp !== orderProp) {
+    setSyncedProp(orderProp);
+    setOrder(orderProp);
+  }
   const address = order.shippingAddress;
 
   return (
