@@ -67,12 +67,14 @@ export function OrderReturnRequestSection({
 
   const returnRequest = order.returnRequest;
 
-  // A request still pending or already rejected — never offer the button
+  // A request still pending, rejected or resolved — never offer the button
   // again once one exists: the backend only blocks a *second* submission
-  // while one is still PENDING, but re-opening the form after a REJECTED
-  // resolution reads as if the outcome could be reargued from here, which
-  // it can't. (There's no APPROVED case to render here — approval always
-  // moves `order.status` to REFUNDED/PARTIALLY_REFUNDED, caught above.)
+  // while one is still PENDING, but re-opening the form after a REJECTED or
+  // RESOLVED outcome reads as if the case could be reopened from here, which
+  // it can't (RESOLVED = the team already settled it with her by WhatsApp or
+  // phone and closed it, without touching `order.status`). (There's no
+  // APPROVED case to render here — approval always moves `order.status` to
+  // REFUNDED/PARTIALLY_REFUNDED, caught above.)
   if (returnRequest) {
     return (
       <div className="mt-6 border-t border-sand pt-6">
@@ -91,6 +93,12 @@ export function OrderReturnRequestSection({
         {returnRequest.status === "REJECTED" && (
           <p className="mt-2 text-sm text-ink">
             Tu solicitud de devolución fue rechazada
+            {returnRequest.resolutionNote ? `: "${returnRequest.resolutionNote}"` : "."}
+          </p>
+        )}
+        {returnRequest.status === "RESOLVED" && (
+          <p className="mt-2 text-sm text-ink">
+            Tu solicitud de devolución quedó concluida
             {returnRequest.resolutionNote ? `: "${returnRequest.resolutionNote}"` : "."}
           </p>
         )}
