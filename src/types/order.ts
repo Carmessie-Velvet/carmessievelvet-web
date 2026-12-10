@@ -65,7 +65,12 @@ export interface OrderItem {
   madeToOrder: boolean;
 }
 
-export type ReturnRequestStatus = "PENDING" | "APPROVED" | "REJECTED";
+/**
+ * RESOLVED: the team closed the request after settling it with the buyer by
+ * other means (WhatsApp, phone, an exchange) — no refund and no rejection, and
+ * `order.status` doesn't change. `resolutionNote`, if any, is written for her.
+ */
+export type ReturnRequestStatus = "PENDING" | "APPROVED" | "REJECTED" | "RESOLVED";
 
 export type RefundMode = "FULL" | "FULL_MINUS_SHIPPING" | "PARTIAL";
 
