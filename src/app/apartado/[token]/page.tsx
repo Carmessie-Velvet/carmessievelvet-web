@@ -13,7 +13,7 @@ import { TransferCard } from "@/components/apartado/TransferCard";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { Spinner } from "@/components/ui/Spinner";
 import { ApiError } from "@/lib/api-client";
-import { money, plainAmount, statusCopy } from "@/lib/apartado-copy";
+import { itemMeta, money, plainAmount, statusCopy } from "@/lib/apartado-copy";
 import { clearApartadoLink, saveApartadoLink } from "@/lib/saved-apartado";
 import { orderLinkService } from "@/services/order-link-service";
 import type { ShippingAddress } from "@/types/order";
@@ -86,7 +86,7 @@ export default function ApartadoPage({ params }: { params: Promise<{ token: stri
   }
   if (!summary) {
     return (
-      <div className="flex justify-center py-24"><Spinner /></div>
+      <div className="flex justify-center py-24"><Spinner className="h-9 w-9 border-sand border-t-ink" /></div>
     );
   }
 
@@ -179,18 +179,16 @@ export default function ApartadoPage({ params }: { params: Promise<{ token: stri
           </span>
         </summary>
         <ul className="divide-y divide-sand border-t border-sand px-4">
-          {s.items.map((item, i) => (
-            <li key={i} className="flex items-center gap-3 py-3 text-sm">
-              {item.image && (
+          {s.items.map((item) => (
+            <li key={item.id} className="flex items-center gap-3 py-3 text-sm">
+              {item.productImage && (
                 <span className="relative h-16 w-12 shrink-0 overflow-hidden bg-cream-soft">
-                  <Image src={item.image} alt="" fill sizes="48px" className="object-cover" />
+                  <Image src={item.productImage} alt="" fill sizes="48px" className="object-cover" />
                 </span>
               )}
               <span className="min-w-0 flex-1">
-                <span className="block font-medium text-ink">{item.name}</span>
-                <span className="block text-xs text-ink-muted">
-                  {[item.size && `Talla ${item.size}`, item.color, item.quantity > 1 && `${item.quantity} piezas`].filter(Boolean).join(" · ")}
-                </span>
+                <span className="block font-medium text-ink">{item.productName}</span>
+                <span className="block text-xs text-ink-muted">{itemMeta(item)}</span>
               </span>
               <span className="shrink-0 text-ink">{money(item.lineTotal, s.currency)}</span>
             </li>

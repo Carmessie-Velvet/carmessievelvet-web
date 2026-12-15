@@ -1,3 +1,5 @@
+import { formatVariantMeta } from "@/lib/format-variant-meta";
+import type { OrderItem } from "@/types/order";
 import type { OrderLinkSummary } from "@/types/order-link";
 
 // Two decimals: the deposit of an odd total or a late fee must not be rounded
@@ -7,6 +9,17 @@ export const money = (amount: number, currency = "MXN") =>
 
 /** The plain number a banking app takes ("1655.00"), for the «Copiar monto» button. */
 export const plainAmount = (amount: number) => amount.toFixed(2);
+
+/** «Talla M · Negro» (or the set's pieces) and, past one unit, «2 piezas» — the line under a product's name. */
+export function itemMeta(item: OrderItem): string {
+  const hasVariant = item.selections.length > 0 || item.size;
+  return [
+    hasVariant ? formatVariantMeta(item.size, item.selections, item.color) : item.color,
+    item.quantity > 1 && `${item.quantity} piezas`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
 
 const dateFormat = new Intl.DateTimeFormat("es-MX", {
   dateStyle: "long",
