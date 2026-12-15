@@ -1,28 +1,24 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
-import { clearApartadoLink, saveApartadoLink } from "@/lib/saved-apartado";
 import { use, useCallback, useEffect, useState } from "react";
+import { ApartadoPayBar } from "@/components/apartado/ApartadoPayBar";
 import { BalanceForm, EMPTY_ADDRESS } from "@/components/apartado/BalanceForm";
+import { ClientProgress } from "@/components/apartado/ClientProgress";
 import { ReceiptUpload } from "@/components/apartado/ReceiptUpload";
+import { StatusScreen } from "@/components/apartado/StatusScreen";
+import { Step } from "@/components/apartado/Step";
+import { TransferCard } from "@/components/apartado/TransferCard";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { Spinner } from "@/components/ui/Spinner";
 import { ApiError } from "@/lib/api-client";
-import { ORDER_STATUS_LABELS } from "@/lib/order-status";
+import { money, plainAmount, statusCopy } from "@/lib/apartado-copy";
+import { clearApartadoLink, saveApartadoLink } from "@/lib/saved-apartado";
 import { orderLinkService } from "@/services/order-link-service";
 import type { ShippingAddress } from "@/types/order";
 import type { OrderLinkSummary } from "@/types/order-link";
 import type { ShippingMethod } from "@/types/shipping";
-
-// Two decimals: the deposit of an odd total or a late fee must not be rounded
-// away on the very screen that tells her what to transfer.
-const money = (amount: number, currency = "MXN") =>
-  new Intl.NumberFormat("es-MX", { style: "currency", currency }).format(amount);
-
-const dateFormat = new Intl.DateTimeFormat("es-MX", {
-  dateStyle: "long",
-  timeZone: "America/Mexico_City",
-});
 
 function errorMessage(err: unknown): string {
   if (err instanceof ApiError) {
@@ -31,10 +27,6 @@ function errorMessage(err: unknown): string {
     return err.message;
   }
   return "Ocurrió un error inesperado.";
-}
-
-function daysLeft(until: string): number {
-  return Math.ceil((new Date(until).getTime() - Date.now()) / 86_400_000);
 }
 
 export default function ApartadoPage({ params }: { params: Promise<{ token: string }> }) {
@@ -50,6 +42,9 @@ export default function ApartadoPage({ params }: { params: Promise<{ token: stri
   const [email, setEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  // True right after she sends a receipt from this screen: the status screen then
+  // says «recibimos» instead of the generic «estamos validando».
+  const [justSent, setJustSent] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -75,9 +70,9 @@ export default function ApartadoPage({ params }: { params: Promise<{ token: stri
       <div className="mx-auto max-w-md px-4 py-24 text-center sm:px-6">
         <h1 className="text-2xl font-black uppercase tracking-tight text-ink">Enlace no válido o vencido</h1>
         <p className="mt-4 text-sm text-ink-muted">
-          Este enlace ya no está activo (el pedido pudo cancelarse, completarse o el enlace fue reemplazado). Escríbenos y te enviamos uno nuevo.
+          Este enlace ya no está activo (el pedido pudo cancelarse, completarse o el enlace fue reemplazado). Responde en el mismo chat de WhatsApp donde te lo mandamos y te enviamos uno nuevo; si no lo encuentras, escríbenos desde la página de contacto.
         </p>
-        <Link href="/contacto" className={`${buttonClasses("solid")} mt-8`}>Contactar</Link>
+        <Link href="/contacto" className={`${buttonClasses("solid")} mt-8`}>Ir a contacto</Link>
       </div>
     );
   }
@@ -98,14 +93,28 @@ export default function ApartadoPage({ params }: { params: Promise<{ token: stri
   const s = summary;
   const settling = s.status === "READY";
   const canSendDeposit = s.status === "AWAITING_DEPOSIT";
-  const showBank = (canSendDeposit || settling) && s.bankDetails;
+  const actionable = canSendDeposit || settling;
+  const showBank = actionable && s.bankDetails;
   const lastRejected = [...s.payments].reverse().find((p) => p.status === "REJECTED");
   const shippingPrice = method?.price ?? 0;
   const amountToTransfer = settling ? s.amountDue + shippingPrice : s.amountDue;
+  // While settling, the exact total is unknown until she picks her shipping.
+  const knownAmount = settling && !method ? null : amountToTransfer;
   const addressComplete =
     !!address.fullName && !!address.phone && !!address.street && !!address.extNumber &&
     !!address.suburb && !!address.city && !!address.stateCode && /^\d{5}$/.test(address.postalCode);
   const canSubmit = !!file && !submitting && (canSendDeposit || (settling && addressComplete && !!shippingMethod));
+  // What is still missing, in the order she fills it in: it is shown wherever the
+  // button is off, so she never has to guess why.
+  const missing = settling && !addressComplete
+    ? "Falta completar tu dirección"
+    : settling && !shippingMethod
+      ? "Falta elegir tu envío"
+      : !file
+        ? "Falta subir tu comprobante"
+        : null;
+  const copy = statusCopy(s, justSent);
+  const pieces = s.items.reduce((sum, item) => sum + item.quantity, 0);
 
   async function submit() {
     if (!file) return;
@@ -122,6 +131,8 @@ export default function ApartadoPage({ params }: { params: Promise<{ token: stri
         : await orderLinkService.submitDepositReceipt(token, file);
       setSummary(next);
       setFile(null);
+      setJustSent(true);
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
       setSubmitError(errorMessage(err));
     } finally {
@@ -130,64 +141,82 @@ export default function ApartadoPage({ params }: { params: Promise<{ token: stri
   }
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-12 sm:px-6">
+    <div className="mx-auto max-w-2xl px-4 pb-10 pt-8 sm:px-6 sm:pt-12">
       <p className="text-xs uppercase tracking-[0.2em] text-ink-muted">Pedido {s.orderNumber}</p>
       <h1 className="mt-2 text-3xl font-black uppercase tracking-tight text-ink">
         {s.customerName ? `Hola, ${s.customerName}` : "Tu apartado"}
       </h1>
-      <p className="mt-3 inline-block bg-ink px-3 py-1 text-xs uppercase tracking-[0.18em] text-cream-soft">
-        {ORDER_STATUS_LABELS[s.status]}
-      </p>
 
-      <StatusMessage s={s} />
+      <ClientProgress status={s.status} />
 
-      {lastRejected && (s.status === "AWAITING_DEPOSIT" || s.status === "READY") && (
-        <p className="mt-6 border border-velvet bg-paper p-4 text-sm text-velvet">
-          No pudimos validar tu último comprobante{lastRejected.rejectionReason ? `: ${lastRejected.rejectionReason}` : "."} Sube uno nuevo.
-        </p>
+      {actionable ? (
+        <>
+          <p
+            className={`mt-6 border p-4 text-sm leading-relaxed ${
+              copy.alert ? "border-velvet bg-paper text-velvet" : "border-sand bg-paper text-ink"
+            }`}
+          >
+            {copy.text}
+          </p>
+          {lastRejected && (
+            <p role="alert" className="mt-4 border border-velvet bg-paper p-4 text-sm text-velvet">
+              No pudimos validar tu último comprobante{lastRejected.rejectionReason ? `: ${lastRejected.rejectionReason}` : "."} Sube uno nuevo.
+            </p>
+          )}
+        </>
+      ) : (
+        <StatusScreen copy={copy} />
       )}
 
-      <section className="mt-8 border border-sand bg-paper p-5">
-        <h2 className="text-xs font-medium uppercase tracking-[0.16em] text-ink-muted">Tu pedido</h2>
-        <ul className="mt-3 divide-y divide-sand">
+      <details open={!actionable} className="group mt-6 border border-sand bg-paper">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm [&::-webkit-details-marker]:hidden">
+          <span className="font-bold uppercase tracking-[0.14em] text-ink">Tu pedido</span>
+          <span className="flex items-center gap-2 text-ink-muted">
+            {pieces} {pieces === 1 ? "pieza" : "piezas"}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden="true">
+              <path d="M6 9l6 6 6-6" />
+            </svg>
+          </span>
+        </summary>
+        <ul className="divide-y divide-sand border-t border-sand px-4">
           {s.items.map((item, i) => (
-            <li key={i} className="flex justify-between gap-4 py-2 text-sm">
-              <span>{item.quantity} × {item.name}{item.size ? ` · ${item.size}` : ""}{item.color ? ` · ${item.color}` : ""}</span>
-              <span>{money(item.lineTotal, s.currency)}</span>
+            <li key={i} className="flex items-center gap-3 py-3 text-sm">
+              {item.image && (
+                <span className="relative h-16 w-12 shrink-0 overflow-hidden bg-cream-soft">
+                  <Image src={item.image} alt="" fill sizes="48px" className="object-cover" />
+                </span>
+              )}
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium text-ink">{item.name}</span>
+                <span className="block text-xs text-ink-muted">
+                  {[item.size && `Talla ${item.size}`, item.color, item.quantity > 1 && `${item.quantity} piezas`].filter(Boolean).join(" · ")}
+                </span>
+              </span>
+              <span className="shrink-0 text-ink">{money(item.lineTotal, s.currency)}</span>
             </li>
           ))}
         </ul>
-        <dl className="mt-4 space-y-1 text-sm">
-          <Row label="Subtotal" value={money(s.subtotal, s.currency)} />
-          {s.discountTotal > 0 && <Row label="Descuento" value={`-${money(s.discountTotal, s.currency)}`} />}
-          <Row label="Anticipo (apartado)" value={money(s.deposit, s.currency)} />
-          {settling && s.lateFee > 0 && <Row label="Recargo por días de retraso" value={money(s.lateFee, s.currency)} />}
-          {settling && method && <Row label="Envío" value={money(shippingPrice, s.currency)} />}
-        </dl>
-      </section>
+      </details>
 
-      {(canSendDeposit || settling) && (
-        <section className="mt-8 flex flex-col gap-6">
-          <div className="border border-ink bg-cream-soft p-5">
-            <p className="text-xs uppercase tracking-[0.16em] text-ink-muted">
-              {settling ? "Saldo a transferir" : "Anticipo a transferir"}
-            </p>
-            <p className="mt-1 text-3xl font-black text-ink">{money(amountToTransfer, s.currency)}</p>
-            {settling && !method && (
-              <p className="mt-1 text-xs text-ink-muted">Elige tu envío para ver el total exacto.</p>
-            )}
-          </div>
-
-          {showBank && s.bankDetails && (
-            <dl className="space-y-1 border border-sand bg-paper p-5 text-sm">
-              <Row label="Banco" value={s.bankDetails.bank} />
-              <Row label="Titular" value={s.bankDetails.accountHolder} />
-              <Row label="CLABE" value={s.bankDetails.clabe} />
-              {s.bankDetails.concept && <Row label="Concepto" value={s.bankDetails.concept} />}
+      {canSendDeposit && showBank && s.bankDetails && (
+        <>
+          <Step n={1} title="Transfiere tu anticipo" hint="Copia el monto y la CLABE en la app de tu banco.">
+            <dl className="mb-3 space-y-1 text-sm">
+              <Row label="Subtotal" value={money(s.subtotal, s.currency)} />
+              {s.discountTotal > 0 && <Row label="Descuento" value={`-${money(s.discountTotal, s.currency)}`} />}
+              <Row label={`Anticipo (${s.rules.depositPercent}%)`} value={money(s.deposit, s.currency)} strong />
             </dl>
-          )}
+            <TransferCard amount={money(amountToTransfer, s.currency)} plainAmount={plainAmount(amountToTransfer)} bank={s.bankDetails} />
+          </Step>
+          <Step n={2} title="Sube tu comprobante">
+            <ReceiptUpload file={file} onChange={setFile} disabled={submitting} />
+          </Step>
+        </>
+      )}
 
-          {settling && (
+      {settling && (
+        <>
+          <Step n={1} title="Dónde enviamos tu pedido" hint="Con estos datos preparamos tu envío.">
             <BalanceForm
               address={address}
               onAddressChange={setAddress}
@@ -200,63 +229,65 @@ export default function ApartadoPage({ params }: { params: Promise<{ token: stri
               email={email}
               onEmailChange={setEmail}
             />
+          </Step>
+          <Step n={2} title="Tu total">
+            <dl className="space-y-1 border border-sand bg-paper p-4 text-sm">
+              <Row label="Subtotal" value={money(s.subtotal, s.currency)} />
+              {s.discountTotal > 0 && <Row label="Descuento" value={`-${money(s.discountTotal, s.currency)}`} />}
+              <Row label="Anticipo ya pagado" value={`-${money(s.deposit, s.currency)}`} />
+              {s.lateFee > 0 && <Row label="Recargo por días de retraso" value={money(s.lateFee, s.currency)} />}
+              <Row label="Envío" value={method ? money(shippingPrice, s.currency) : "Elígelo arriba"} />
+              <div className="mt-2 border-t border-ink pt-2">
+                <Row label="Total a transferir" value={knownAmount === null ? "—" : money(knownAmount, s.currency)} strong />
+              </div>
+            </dl>
+          </Step>
+          {showBank && s.bankDetails && (
+            <Step n={3} title="Transfiere" hint="Copia el monto y la CLABE en la app de tu banco.">
+              <TransferCard
+                amount={knownAmount === null ? null : money(knownAmount, s.currency)}
+                plainAmount={knownAmount === null ? null : plainAmount(knownAmount)}
+                bank={s.bankDetails}
+              />
+            </Step>
           )}
+          <Step n={showBank ? 4 : 3} title="Sube tu comprobante">
+            <ReceiptUpload file={file} onChange={setFile} disabled={submitting} />
+          </Step>
+        </>
+      )}
 
-          <ReceiptUpload file={file} onChange={setFile} disabled={submitting} />
-          {submitError && <p role="alert" className="text-sm text-velvet">{submitError}</p>}
-          <Button disabled={!canSubmit} onClick={() => void submit()}>
-            {submitting ? "Enviando…" : "Enviar comprobante"}
-          </Button>
-        </section>
+      {actionable && (
+        <>
+          {/* On desktop the button closes the page; on a phone the bar below does it. */}
+          <div className="mt-8 hidden lg:block">
+            {(submitError ?? missing) && !submitting && (
+              <p role={submitError ? "alert" : "status"} className="mb-3 text-sm text-velvet">{submitError ?? missing}</p>
+            )}
+            <Button className="w-full" disabled={!canSubmit} onClick={() => void submit()}>
+              {submitting ? "Enviando…" : "Enviar comprobante"}
+            </Button>
+          </div>
+          <ApartadoPayBar
+            amount={knownAmount === null ? null : money(knownAmount, s.currency)}
+            amountLabel={settling ? "Saldo a transferir" : "Anticipo a transferir"}
+            message={submitError ?? missing}
+            isError={!!submitError}
+            busy={submitting}
+            disabled={!canSubmit}
+            onSubmit={() => void submit()}
+          />
+        </>
       )}
     </div>
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+function Row({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
   return (
     <div className="flex justify-between gap-4">
-      <dt className="text-ink-muted">{label}</dt>
-      <dd className="text-right font-medium text-ink">{value}</dd>
+      <dt className={strong ? "font-bold text-ink" : "text-ink-muted"}>{label}</dt>
+      <dd className={`text-right ${strong ? "text-lg font-black text-ink" : "font-medium text-ink"}`}>{value}</dd>
     </div>
   );
-}
-
-function StatusMessage({ s }: { s: OrderLinkSummary }) {
-  const r = s.rules;
-  let text: string;
-  switch (s.status) {
-    case "AWAITING_DEPOSIT":
-      text = `Para apartar tus piezas transfiere el anticipo (${r.depositPercent}%) y sube tu comprobante.`;
-      break;
-    case "DEPOSIT_UNDER_REVIEW":
-      text = "Recibimos tu comprobante. Lo estamos validando; te avisaremos por correo.";
-      break;
-    case "RESERVED":
-      text = "Tu pedido está apartado. Te avisaremos en cuanto tu prenda esté lista para liquidar.";
-      break;
-    case "READY": {
-      const left = s.balanceDueAt ? daysLeft(s.balanceDueAt) : null;
-      const due = s.balanceDueAt ? dateFormat.format(new Date(s.balanceDueAt)) : null;
-      const forfeit = s.forfeitAt ? dateFormat.format(new Date(s.forfeitAt)) : null;
-      text =
-        left !== null && left > 0
-          ? `Tu pedido está listo. Tienes ${left} ${left === 1 ? "día" : "días"} (hasta el ${due}) para liquidar sin recargo.`
-          : `Tu plazo sin recargo venció${due ? ` el ${due}` : ""}. Se suman ${money(r.lateFeePerUnit)} por pieza por cada día de retraso (recargo actual: ${money(s.lateFee)}).`;
-      if (forfeit) text += ` Si no se liquida antes del ${forfeit}, el pedido se cancela y el anticipo no es reembolsable.`;
-      break;
-    }
-    case "BALANCE_UNDER_REVIEW":
-      text = "Recibimos tu comprobante del saldo. Lo estamos validando; después prepararemos tu envío.";
-      break;
-    case "PAID":
-    case "PROCESSING":
-    case "SHIPPED":
-    case "DELIVERED":
-      text = "Tu pago está completo. Estamos trabajando en tu pedido.";
-      break;
-    default:
-      text = "";
-  }
-  return text ? <p className="mt-6 text-sm text-ink">{text}</p> : null;
 }
