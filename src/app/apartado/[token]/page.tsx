@@ -75,9 +75,9 @@ export default function ApartadoPage({ params }: { params: Promise<{ token: stri
       <div className="mx-auto max-w-md px-4 py-24 text-center sm:px-6">
         <h1 className="text-2xl font-black uppercase tracking-tight text-ink">Enlace no válido o vencido</h1>
         <p className="mt-4 text-sm text-ink-muted">
-          Este enlace ya no está activo (el pedido pudo cancelarse, completarse o el enlace fue reemplazado). Escríbenos y te enviamos uno nuevo.
+          Este enlace ya no está activo (el pedido pudo cancelarse, completarse o el enlace fue reemplazado). Responde en el mismo chat de WhatsApp donde te lo mandamos y te enviamos uno nuevo; si no lo encuentras, escríbenos desde la página de contacto.
         </p>
-        <Link href="/contacto" className={`${buttonClasses("solid")} mt-8`}>Contactar</Link>
+        <Link href="/contacto" className={`${buttonClasses("solid")} mt-8`}>Ir a contacto</Link>
       </div>
     );
   }
@@ -160,7 +160,10 @@ export default function ApartadoPage({ params }: { params: Promise<{ token: stri
         <dl className="mt-4 space-y-1 text-sm">
           <Row label="Subtotal" value={money(s.subtotal, s.currency)} />
           {s.discountTotal > 0 && <Row label="Descuento" value={`-${money(s.discountTotal, s.currency)}`} />}
-          <Row label="Anticipo (apartado)" value={money(s.deposit, s.currency)} />
+          <Row
+            label={settling ? "Anticipo ya pagado" : "Anticipo (apartado)"}
+            value={settling ? `-${money(s.deposit, s.currency)}` : money(s.deposit, s.currency)}
+          />
           {settling && s.lateFee > 0 && <Row label="Recargo por días de retraso" value={money(s.lateFee, s.currency)} />}
           {settling && method && <Row label="Envío" value={money(shippingPrice, s.currency)} />}
         </dl>
@@ -230,7 +233,7 @@ function StatusMessage({ s }: { s: OrderLinkSummary }) {
       text = `Para apartar tus piezas transfiere el anticipo (${r.depositPercent}%) y sube tu comprobante.`;
       break;
     case "DEPOSIT_UNDER_REVIEW":
-      text = "Recibimos tu comprobante. Lo estamos validando; te avisaremos por correo.";
+      text = "Recibimos tu comprobante. Lo estamos validando y te avisaremos en cuanto esté confirmado.";
       break;
     case "RESERVED":
       text = "Tu pedido está apartado. Te avisaremos en cuanto tu prenda esté lista para liquidar.";
@@ -251,9 +254,13 @@ function StatusMessage({ s }: { s: OrderLinkSummary }) {
       break;
     case "PAID":
     case "PROCESSING":
+      text = "Tu pago está completo. Estamos preparando el envío de tu pedido.";
+      break;
     case "SHIPPED":
+      text = "Tu pago está completo y tu pedido ya va en camino.";
+      break;
     case "DELIVERED":
-      text = "Tu pago está completo. Estamos trabajando en tu pedido.";
+      text = "Tu pedido fue entregado. ¡Gracias por tu compra!";
       break;
     default:
       text = "";
