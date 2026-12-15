@@ -12,6 +12,7 @@ import { useAuthModal } from "@/context/auth-modal-context";
 import { categories } from "@/mocks/categories";
 import { categoryImages, quickHelpLinks } from "@/lib/nav-links";
 import { useScrolled } from "@/lib/use-scrolled";
+import { readApartadoLink } from "@/lib/saved-apartado";
 import { MobileMenu } from "./MobileMenu";
 import { HeaderSearch } from "./HeaderSearch";
 import { HeartIcon } from "@/components/icons/HeartIcon";
@@ -31,6 +32,12 @@ export function Header() {
   const { isAuthenticated } = useAuth();
   const { open: openAuthModal } = useAuthModal();
   const pathname = usePathname();
+  // Atajo de regreso al apartado: el enlace personal solo llega una vez por correo/WhatsApp.
+  const [apartadoLink, setApartadoLink] = useState<string | null>(null);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- lee localStorage tras montar
+    setApartadoLink(readApartadoLink());
+  }, [pathname]);
   const scrolled = useScrolled();
 
   // Only the homepage opens on a full-bleed hero, so only there does the
@@ -166,6 +173,14 @@ export function Header() {
           </Link>
 
           <div className="flex items-center justify-end">
+            {apartadoLink && !pathname.startsWith("/apartado") && (
+              <Link
+                href={apartadoLink}
+                className={`${navLinkClass} flex min-h-11 items-center px-2 font-bold`}
+              >
+                Mi apartado
+              </Link>
+            )}
             <HeaderSearch />
             {isAuthenticated ? (
               <Link href="/cuenta" aria-label="Mi cuenta" className={`${ICON_BUTTON} hidden lg:flex`}>
