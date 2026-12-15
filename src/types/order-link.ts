@@ -1,14 +1,4 @@
-import type { OrderStatus, ShippingAddress } from "@/types/order";
-
-export interface OrderLinkItem {
-  name: string;
-  quantity: number;
-  size?: string;
-  color?: string;
-  unitPrice: number;
-  lineTotal: number;
-  image?: string;
-}
+import type { OrderItem, OrderStatus, ShippingAddress } from "@/types/order";
 
 export interface OrderLinkPayment {
   kind: "DEPOSIT" | "BALANCE";
@@ -41,7 +31,8 @@ export interface OrderLinkSummary {
   /** False when the order was taken without an email: the balance form then asks for one. */
   hasEmail: boolean;
   currency: string;
-  items: OrderLinkItem[];
+  /** Same lines as an order's (`OrderItemDto`): `productName`/`productImage`, `size`/`color`, or `selections` for a set. */
+  items: OrderItem[];
   subtotal: number;
   discountTotal: number;
   shippingTotal: number;
