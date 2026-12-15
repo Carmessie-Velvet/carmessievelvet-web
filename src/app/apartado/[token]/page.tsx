@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { clearApartadoLink, saveApartadoLink } from "@/lib/saved-apartado";
 import { use, useCallback, useEffect, useState } from "react";
 import { BalanceForm, EMPTY_ADDRESS } from "@/components/apartado/BalanceForm";
 import { ReceiptUpload } from "@/components/apartado/ReceiptUpload";
@@ -54,8 +55,12 @@ export default function ApartadoPage({ params }: { params: Promise<{ token: stri
     try {
       setSummary(await orderLinkService.get(token));
       setLoadError(null);
+      saveApartadoLink(token);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 404) setInvalid(true);
+      if (err instanceof ApiError && err.status === 404) {
+        setInvalid(true);
+        clearApartadoLink();
+      }
       else setLoadError(errorMessage(err));
     }
   }, [token]);
