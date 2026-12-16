@@ -64,7 +64,7 @@ export function Header() {
   // The payment page drops the navigation, search, account and cart: nothing
   // there should lead away from finishing the purchase. Just a way back, the
   // logo, and a reminder that the payment is safe.
-  if (pathname === "/checkout") {
+  if (pathname === "/checkout" || pathname === "/checkout/completar") {
     return (
       <header className="border-b border-sand bg-cream/95 backdrop-blur">
         <div className="mx-auto grid h-[var(--header-h-compact)] max-w-[1400px] grid-cols-[1fr_auto_1fr] items-center px-2 sm:px-4 lg:px-10">

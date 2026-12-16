@@ -72,6 +72,14 @@ Verificado en vivo contra el deploy real: la orden se crea (`CM-001000`), el `Pa
 
 **Pendiente real**: nada del lado del checkout en sí — ver la lista de gaps del backend (tracking de orden para invitados, notificaciones) para lo que falta para un checkout "completo".
 
+### Pago no realizado y «Completar pago» (2026-12-16)
+
+Una clienta creyó haber comprado con una tarjeta vencida. Ahora un cobro que no pasa dice **«Tu pago no se realizó»** (recuadro sobre los campos y en la `PayBar` de celular) y el pedido pendiente se puede pagar **sin crear otro**.
+
+- **El paso de pago vive en `components/checkout/PaymentStep.tsx`** (con `OrderSummary.tsx`), compartido por `/checkout` y `/checkout/completar`.
+- **`/checkout/completar?pedido=<folio>`** (botón del correo, del pedido y de `/checkout/retorno`) pide `POST /store/orders/resume-payment` con folio + correo. El correo llega por `sessionStorage` (`lib/resume-payment.ts`) o por la sesión; desde el enlace del correo se escribe. **Nunca va en la URL.**
+- **La regla de quién puede pagar la decide el API** (`state`: `PAYABLE`, `STORE_CLOSED`, `IN_PROCESS`, `PAID`, `EXPIRED`, `ALREADY_BOUGHT`); aquí solo se muestra. `PendingPaymentNotice` (en `OrderDetailCard`) no pinta nada si la llamada falla, así que la web puede salir antes que el API sin romper nada (la página de completar sí mostraría el error).
+
 ### Ventana de compra (horario de pedidos)
 
 Qué días la tienda acepta pedidos es **configurable desde el admin** (`PATCH /settings`, campo `closedDays`, `[]` por defecto = abierto todos los días) — no un horario fijo hardcodeado en el frontend. `src/types/store-status.ts` + `src/services/store-status-service.ts` (`GET /store/status`, público) traen el estado resuelto de "hoy" (`open`, `closedDays`, `nextOpenAt`/`opensIn` cuando está cerrado). `src/lib/purchase-window.ts` sólo hace la matemática de cuenta regresiva encima de eso:

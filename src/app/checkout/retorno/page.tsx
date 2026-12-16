@@ -8,8 +8,9 @@ import { useCart } from "@/context/cart-context";
 import { buttonClasses } from "@/components/ui/Button";
 import { confirmOrderPayment } from "@/lib/confirm-order-payment";
 import { clearPendingOrder, readPendingOrder } from "@/lib/pending-order";
+import { saveResumeAccess } from "@/lib/resume-payment";
 
-type Status = "checking" | "failed" | "unknown";
+type Status = "checking" | "declined" | "failed" | "unknown";
 
 // Stripe's return_url for confirmPayment() — the browser lands here after any
 // off-page confirmation step (3-D Secure challenge, OXXO voucher, SPEI),
@@ -31,6 +32,7 @@ function RetornoContent() {
   const searchParams = useSearchParams();
   const { clear } = useCart();
   const [status, setStatus] = useState<Status>("checking");
+  const [folio, setFolio] = useState("");
 
   useEffect(() => {
     const clientSecret = searchParams.get("payment_intent_client_secret");
@@ -72,6 +74,15 @@ function RetornoContent() {
           return;
         }
 
+        // Stripe says the charge did not go through: offer to finish this same
+        // order instead of sending her to place another one.
+        if (paymentStatus === "requires_payment_method" || paymentStatus === "canceled") {
+          saveResumeAccess(pending.orderNumber, pending.email);
+          setFolio(pending.orderNumber);
+          setStatus("declined");
+          return;
+        }
+
         setStatus("failed");
       })
       .catch(() => {
@@ -82,6 +93,20 @@ function RetornoContent() {
       cancelled = true;
     };
   }, [searchParams, router, clear]);
+
+  if (status === "declined") {
+    return (
+      <RetornoLayout title="Tu pago no se realizó">
+        <p className="mt-3 text-sm text-ink-muted">Completa el pago de tu pedido {folio}.</p>
+        <Link
+          href={`/checkout/completar?pedido=${encodeURIComponent(folio)}`}
+          className={`${buttonClasses("solid")} mt-8`}
+        >
+          Completar pago
+        </Link>
+      </RetornoLayout>
+    );
+  }
 
   if (status === "failed") {
     return (
