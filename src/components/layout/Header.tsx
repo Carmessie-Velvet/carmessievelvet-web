@@ -73,9 +73,9 @@ export function Header() {
   // logo, and a reminder that the payment is safe. The apartado page (where she
   // pays her deposit or settles her balance) gets the same treatment, with no
   // «way back» to the shop: what she came to do is on that page.
-  const focused = pathname === "/checkout" || pathname.startsWith("/apartado");
+  const isCheckout = pathname === "/checkout" || pathname === "/checkout/completar";
+  const focused = isCheckout || pathname.startsWith("/apartado");
   if (focused) {
-    const isCheckout = pathname === "/checkout";
     return (
       <header className="border-b border-sand bg-cream/95 backdrop-blur">
         <div className="mx-auto grid h-[var(--header-h-compact)] max-w-[1400px] grid-cols-[1fr_auto_1fr] items-center px-2 sm:px-4 lg:px-10">

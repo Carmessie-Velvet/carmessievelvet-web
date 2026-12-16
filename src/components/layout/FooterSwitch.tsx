@@ -11,7 +11,11 @@ import { usePathname } from "next/navigation";
  */
 export function FooterSwitch({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  if (pathname !== "/checkout" && !pathname.startsWith("/apartado")) return <>{children}</>;
+  const focused =
+    pathname === "/checkout" ||
+    pathname === "/checkout/completar" ||
+    pathname.startsWith("/apartado");
+  if (!focused) return <>{children}</>;
 
   return (
     <footer className="border-t border-sand bg-paper px-4 pb-28 pt-6 text-center text-xs text-ink-muted lg:pb-8">
