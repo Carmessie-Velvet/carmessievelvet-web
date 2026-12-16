@@ -8,6 +8,7 @@ import { formatVariantMeta } from "@/lib/format-variant-meta";
 import { formatShippingMethodCode } from "@/lib/shipping-method-label";
 import { OrderStatusStepper } from "./OrderStatusStepper";
 import { OrderReturnRequestSection } from "./OrderReturnRequestSection";
+import { PendingPaymentNotice } from "./PendingPaymentNotice";
 import type { Order } from "@/types/order";
 
 // Shared between the standalone /cuenta/pedidos/[id] page (mobile, and any
@@ -55,6 +56,10 @@ export function OrderDetailCard({ order: orderProp }: { order: Order }) {
             </>
           )}
         </p>
+      )}
+
+      {order.status === "PENDING" && (
+        <PendingPaymentNotice order={order} onOrderUpdate={setOrder} />
       )}
 
       <OrderStatusStepper status={order.status} createdAt={order.createdAt} />

@@ -1,5 +1,10 @@
 import { apiFetch } from "@/lib/api-client";
-import type { CreateOrderPayload, CreateOrderResult, Order } from "@/types/order";
+import type {
+  CreateOrderPayload,
+  CreateOrderResult,
+  Order,
+  ResumePaymentResult,
+} from "@/types/order";
 
 export interface OrderListPage {
   items: Order[];
@@ -46,6 +51,8 @@ export interface OrderService {
    * back unchanged: still `PENDING`, still `TMP-`.
    */
   confirmPayment(orderNumber: string, email: string): Promise<Order>;
+  /** Where an unpaid order stands, with what Stripe.js needs when it can be paid. */
+  resumePayment(orderNumber: string, email: string): Promise<ResumePaymentResult>;
 }
 
 export class RestOrderService implements OrderService {
@@ -80,6 +87,13 @@ export class RestOrderService implements OrderService {
   async trackGuestOrder(orderNumber: string, email: string): Promise<Order> {
     const params = new URLSearchParams({ orderNumber, email });
     return apiFetch<Order>(`/store/orders/track?${params.toString()}`);
+  }
+
+  async resumePayment(orderNumber: string, email: string): Promise<ResumePaymentResult> {
+    return apiFetch<ResumePaymentResult>("/store/orders/resume-payment", {
+      method: "POST",
+      body: JSON.stringify({ orderNumber, email }),
+    });
   }
 
   async confirmPayment(orderNumber: string, email: string): Promise<Order> {
