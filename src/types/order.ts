@@ -175,3 +175,22 @@ export interface CreateOrderPayload {
   savePaymentMethod?: boolean;
   notes?: string;
 }
+
+/** `POST /store/orders/resume-payment`: where an unpaid order stands. */
+export type ResumePaymentState =
+  | "PAYABLE"
+  | "STORE_CLOSED"
+  | "IN_PROCESS"
+  | "PAID"
+  | "EXPIRED"
+  | "ALREADY_BOUGHT";
+
+export interface ResumePaymentResult {
+  state: ResumePaymentState;
+  order: Order;
+  payableUntil?: string;
+  /** Only when `PAYABLE`: the PaymentIntent created at checkout. */
+  clientSecret?: string;
+  publishableKey?: string;
+  returnUrl?: string;
+}
