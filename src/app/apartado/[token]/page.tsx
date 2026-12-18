@@ -36,6 +36,8 @@ export default function ApartadoPage({ params }: { params: Promise<{ token: stri
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [file, setFile] = useState<File | null>(null);
+  // First transfer: the deposit (default) or everything, shipping included.
+  const [plan, setPlan] = useState<"DEPOSIT" | "FULL">("DEPOSIT");
   const [address, setAddress] = useState<ShippingAddress>(EMPTY_ADDRESS);
   const [shippingMethod, setShippingMethod] = useState("");
   const [method, setMethod] = useState<ShippingMethod | null>(null);
@@ -93,22 +95,27 @@ export default function ApartadoPage({ params }: { params: Promise<{ token: stri
   const s = summary;
   const settling = s.status === "READY";
   const canSendDeposit = s.status === "AWAITING_DEPOSIT";
+  // Address + shipping are asked for the balance, or up front when she pays everything.
+  const paysFull = canSendDeposit && plan === "FULL";
+  const asksAddress = settling || paysFull;
   const actionable = canSendDeposit || settling;
   const showBank = actionable && s.bankDetails;
   const lastRejected = [...s.payments].reverse().find((p) => p.status === "REJECTED");
   const shippingPrice = method?.price ?? 0;
-  const amountToTransfer = settling ? s.amountDue + shippingPrice : s.amountDue;
-  // While settling, the exact total is unknown until she picks her shipping.
-  const knownAmount = settling && !method ? null : amountToTransfer;
+  const fullAmount = s.total + shippingPrice;
+  const amountToTransfer = settling ? s.amountDue + shippingPrice : paysFull ? fullAmount : s.amountDue;
+  // The exact total is unknown until she picks her shipping.
+  const knownAmount = asksAddress && !method ? null : amountToTransfer;
   const addressComplete =
     !!address.fullName && !!address.phone && !!address.street && !!address.extNumber &&
     !!address.suburb && !!address.city && !!address.stateCode && /^\d{5}$/.test(address.postalCode);
-  const canSubmit = !!file && !submitting && (canSendDeposit || (settling && addressComplete && !!shippingMethod));
+  const canSubmit =
+    !!file && !submitting && (asksAddress ? addressComplete && !!shippingMethod : canSendDeposit);
   // What is still missing, in the order she fills it in: it is shown wherever the
   // button is off, so she never has to guess why.
-  const missing = settling && !addressComplete
+  const missing = asksAddress && !addressComplete
     ? "Falta completar tu dirección"
-    : settling && !shippingMethod
+    : asksAddress && !shippingMethod
       ? "Falta elegir tu envío"
       : !file
         ? "Falta subir tu comprobante"
@@ -128,7 +135,12 @@ export default function ApartadoPage({ params }: { params: Promise<{ token: stri
             shippingMethod,
             email: email || undefined,
           })
-        : await orderLinkService.submitDepositReceipt(token, file);
+        : await orderLinkService.submitDepositReceipt(
+            token,
+            paysFull
+              ? { file, plan: "FULL", shippingAddress: address, shippingMethod, email: email || undefined }
+              : { file, plan: "DEPOSIT" }
+          );
       setSummary(next);
       setFile(null);
       setJustSent(true);
@@ -198,15 +210,65 @@ export default function ApartadoPage({ params }: { params: Promise<{ token: stri
 
       {canSendDeposit && showBank && s.bankDetails && (
         <>
-          <Step n={1} title="Transfiere tu anticipo" hint="Copia el monto y la CLABE en la app de tu banco.">
+          <Step n={1} title="¿Cómo quieres pagar?" hint="Puedes apartar con el anticipo o pagar todo desde ahora.">
+            <fieldset className="flex flex-col gap-2">
+              <legend className="sr-only">Forma de pago</legend>
+              <PlanOption
+                checked={plan === "DEPOSIT"}
+                onSelect={() => setPlan("DEPOSIT")}
+                title={`Solo el anticipo (${s.rules.depositPercent}%)`}
+                detail="Liquidas el resto y eliges tu envío cuando tu pedido esté listo."
+                amount={money(s.deposit, s.currency)}
+              />
+              <PlanOption
+                checked={plan === "FULL"}
+                onSelect={() => setPlan("FULL")}
+                title="Pagar todo, con el envío incluido"
+                detail="Ya no tienes nada que liquidar: eliges tu envío y das tu dirección ahora."
+                amount="Prendas + envío"
+              />
+            </fieldset>
+          </Step>
+          {paysFull && (
+            <Step n={2} title="Dónde enviamos tu pedido" hint="Con estos datos preparamos tu envío.">
+              <BalanceForm
+                address={address}
+                onAddressChange={setAddress}
+                shippingMethod={shippingMethod}
+                onShippingMethodChange={(code, m) => {
+                  setShippingMethod(code);
+                  setMethod(m);
+                }}
+                needsEmail={!s.hasEmail}
+                email={email}
+                onEmailChange={setEmail}
+              />
+            </Step>
+          )}
+          <Step
+            n={paysFull ? 3 : 2}
+            title={paysFull ? "Transfiere el total" : "Transfiere tu anticipo"}
+            hint="Copia el monto y la CLABE en la app de tu banco."
+          >
             <dl className="mb-3 space-y-1 text-sm">
               <Row label="Subtotal" value={money(s.subtotal, s.currency)} />
               {s.discountTotal > 0 && <Row label="Descuento" value={`-${money(s.discountTotal, s.currency)}`} />}
-              <Row label={`Anticipo (${s.rules.depositPercent}%)`} value={money(s.deposit, s.currency)} strong />
+              {paysFull ? (
+                <>
+                  <Row label="Envío" value={method ? money(shippingPrice, s.currency) : "Elígelo arriba"} />
+                  <Row label="Total a transferir" value={knownAmount === null ? "—" : money(knownAmount, s.currency)} strong />
+                </>
+              ) : (
+                <Row label={`Anticipo (${s.rules.depositPercent}%)`} value={money(s.deposit, s.currency)} strong />
+              )}
             </dl>
-            <TransferCard amount={money(amountToTransfer, s.currency)} plainAmount={plainAmount(amountToTransfer)} bank={s.bankDetails} />
+            <TransferCard
+              amount={knownAmount === null ? null : money(knownAmount, s.currency)}
+              plainAmount={knownAmount === null ? null : plainAmount(knownAmount)}
+              bank={s.bankDetails}
+            />
           </Step>
-          <Step n={2} title="Sube tu comprobante">
+          <Step n={paysFull ? 4 : 3} title="Sube tu comprobante">
             <ReceiptUpload file={file} onChange={setFile} disabled={submitting} />
           </Step>
         </>
@@ -268,7 +330,7 @@ export default function ApartadoPage({ params }: { params: Promise<{ token: stri
           </div>
           <ApartadoPayBar
             amount={knownAmount === null ? null : money(knownAmount, s.currency)}
-            amountLabel={settling ? "Saldo a transferir" : "Anticipo a transferir"}
+            amountLabel={settling ? "Saldo a transferir" : paysFull ? "Total a transferir" : "Anticipo a transferir"}
             message={submitError ?? missing}
             isError={!!submitError}
             busy={submitting}
@@ -278,6 +340,33 @@ export default function ApartadoPage({ params }: { params: Promise<{ token: stri
         </>
       )}
     </div>
+  );
+}
+
+function PlanOption({
+  checked,
+  onSelect,
+  title,
+  detail,
+  amount,
+}: {
+  checked: boolean;
+  onSelect: () => void;
+  title: string;
+  detail: string;
+  amount: string;
+}) {
+  return (
+    <label className="flex cursor-pointer items-start justify-between gap-3 border border-sand bg-paper px-4 py-3 text-sm has-[:checked]:border-ink">
+      <span className="flex items-start gap-3">
+        <input type="radio" name="plan" className="mt-1" checked={checked} onChange={onSelect} />
+        <span>
+          <span className="block font-medium text-ink">{title}</span>
+          <span className="block text-xs text-ink-muted">{detail}</span>
+        </span>
+      </span>
+      <span className="shrink-0 font-medium text-ink">{amount}</span>
+    </label>
   );
 }
 

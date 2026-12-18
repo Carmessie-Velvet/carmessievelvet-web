@@ -47,6 +47,20 @@ export interface OrderLinkSummary {
   bankDetails: OrderLinkBankDetails | null;
   rules: OrderLinkRules;
   payments: OrderLinkPayment[];
+  /** True once her approved transfers cover items + shipping (she paid everything up front). */
+  fullyPaid: boolean;
+}
+
+/** What she pays with her first transfer: the deposit, or everything with the shipping included. */
+export type FirstPaymentPlan = "DEPOSIT" | "FULL";
+
+export interface SubmitDepositInput {
+  file: File;
+  plan: FirstPaymentPlan;
+  /** Only with `plan: "FULL"`. */
+  shippingAddress?: ShippingAddress;
+  shippingMethod?: string;
+  email?: string;
 }
 
 export interface SubmitBalanceInput {

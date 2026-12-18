@@ -78,7 +78,7 @@ export function statusCopy(s: OrderLinkSummary, justSent: boolean): StatusCopy {
     case "AWAITING_DEPOSIT":
       return {
         title: "Aparta tus piezas",
-        text: `Para apartar tus piezas transfiere el anticipo (${r.depositPercent}%) y sube tu comprobante.`,
+        text: `Para apartar tus piezas transfiere el anticipo (${r.depositPercent}%), o paga todo desde ahora con el envío incluido, y sube tu comprobante.`,
         icon: "clock",
       };
     case "DEPOSIT_UNDER_REVIEW":
@@ -90,7 +90,9 @@ export function statusCopy(s: OrderLinkSummary, justSent: boolean): StatusCopy {
     case "RESERVED":
       return {
         title: "Tu pedido está apartado",
-        text: "Te avisaremos en cuanto tu prenda esté lista para liquidar.",
+        text: s.fullyPaid
+          ? "Ya pagaste todo, envío incluido. Te avisaremos en cuanto tu pedido esté listo; no tienes nada más que pagar."
+          : "Te avisaremos en cuanto tu prenda esté lista para liquidar.",
         icon: "box",
       };
     case "READY": {
