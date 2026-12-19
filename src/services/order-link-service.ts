@@ -1,5 +1,5 @@
 import { apiFetch } from "@/lib/api-client";
-import type { OrderLinkSummary, SubmitBalanceInput } from "@/types/order-link";
+import type { OrderLinkSummary, SubmitBalanceInput, SubmitDepositInput } from "@/types/order-link";
 
 /**
  * The buyer's personal reservation page (bank-transfer orders). The token in
@@ -8,7 +8,8 @@ import type { OrderLinkSummary, SubmitBalanceInput } from "@/types/order-link";
  */
 export interface OrderLinkService {
   get(token: string): Promise<OrderLinkSummary>;
-  submitDepositReceipt(token: string, file: File): Promise<OrderLinkSummary>;
+  /** The first receipt: the deposit, or everything (items + shipping) with the address and shipping method. */
+  submitDepositReceipt(token: string, input: SubmitDepositInput): Promise<OrderLinkSummary>;
   submitBalance(token: string, input: SubmitBalanceInput): Promise<OrderLinkSummary>;
 }
 
@@ -19,9 +20,17 @@ export class RestOrderLinkService implements OrderLinkService {
     return apiFetch<OrderLinkSummary>(base(token));
   }
 
-  submitDepositReceipt(token: string, file: File) {
+  submitDepositReceipt(token: string, input: SubmitDepositInput) {
     const body = new FormData();
-    body.append("file", file);
+    body.append("file", input.file);
+    if (input.plan === "FULL" && input.shippingAddress && input.shippingMethod) {
+      body.append("plan", "FULL");
+      const address = { ...input.shippingAddress };
+      delete address.state;
+      body.append("shippingAddress", JSON.stringify(address));
+      body.append("shippingMethod", input.shippingMethod);
+      if (input.email) body.append("email", input.email);
+    }
     return apiFetch<OrderLinkSummary>(`${base(token)}/deposit-receipt`, {
       method: "POST",
       body,
