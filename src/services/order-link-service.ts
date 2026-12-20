@@ -23,12 +23,15 @@ export class RestOrderLinkService implements OrderLinkService {
   submitDepositReceipt(token: string, input: SubmitDepositInput) {
     const body = new FormData();
     body.append("file", input.file);
-    if (input.plan === "FULL" && input.shippingAddress && input.shippingMethod) {
+    if (input.plan === "FULL") {
       body.append("plan", "FULL");
-      const address = { ...input.shippingAddress };
-      delete address.state;
-      body.append("shippingAddress", JSON.stringify(address));
-      body.append("shippingMethod", input.shippingMethod);
+      // Sin dirección ni envío cuando otro pedido del paquete ya lo cubre.
+      if (input.shippingAddress && input.shippingMethod) {
+        const address = { ...input.shippingAddress };
+        delete address.state;
+        body.append("shippingAddress", JSON.stringify(address));
+        body.append("shippingMethod", input.shippingMethod);
+      }
       if (input.email) body.append("email", input.email);
     }
     return apiFetch<OrderLinkSummary>(`${base(token)}/deposit-receipt`, {
@@ -42,10 +45,12 @@ export class RestOrderLinkService implements OrderLinkService {
     body.append("file", input.file);
     // A form cannot nest objects: the API reads the address as a JSON string.
     // `state` is response-only (the API derives it from `stateCode`).
-    const address = { ...input.shippingAddress };
-    delete address.state;
-    body.append("shippingAddress", JSON.stringify(address));
-    body.append("shippingMethod", input.shippingMethod);
+    if (input.shippingAddress && input.shippingMethod) {
+      const address = { ...input.shippingAddress };
+      delete address.state;
+      body.append("shippingAddress", JSON.stringify(address));
+      body.append("shippingMethod", input.shippingMethod);
+    }
     if (input.email) body.append("email", input.email);
     return apiFetch<OrderLinkSummary>(`${base(token)}/balance`, {
       method: "POST",

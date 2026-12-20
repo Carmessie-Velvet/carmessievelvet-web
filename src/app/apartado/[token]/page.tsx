@@ -17,7 +17,7 @@ import { itemMeta, money, plainAmount, statusCopy } from "@/lib/apartado-copy";
 import { clearApartadoLink, saveApartadoLink } from "@/lib/saved-apartado";
 import { orderLinkService } from "@/services/order-link-service";
 import type { ShippingAddress } from "@/types/order";
-import type { OrderLinkSummary } from "@/types/order-link";
+import type { OrderLinkShipmentGroup, OrderLinkSummary } from "@/types/order-link";
 import type { ShippingMethod } from "@/types/shipping";
 
 function errorMessage(err: unknown): string {
@@ -97,11 +97,13 @@ export default function ApartadoPage({ params }: { params: Promise<{ token: stri
   const canSendDeposit = s.status === "AWAITING_DEPOSIT";
   // Address + shipping are asked for the balance, or up front when she pays everything.
   const paysFull = canSendDeposit && plan === "FULL";
-  const asksAddress = settling || paysFull;
+  // Envío conjunto: otro pedido del paquete ya pagó el envío, así que aquí no se pide dirección ni se cobra envío.
+  const covered = Boolean(s.shipment?.shippingCovered);
+  const asksAddress = (settling || paysFull) && !covered;
   const actionable = canSendDeposit || settling;
   const showBank = actionable && s.bankDetails;
   const lastRejected = [...s.payments].reverse().find((p) => p.status === "REJECTED");
-  const shippingPrice = method?.price ?? 0;
+  const shippingPrice = covered ? 0 : (method?.price ?? 0);
   const fullAmount = s.total + shippingPrice;
   const amountToTransfer = settling ? s.amountDue + shippingPrice : paysFull ? fullAmount : s.amountDue;
   // The exact total is unknown until she picks her shipping.
@@ -110,7 +112,7 @@ export default function ApartadoPage({ params }: { params: Promise<{ token: stri
     !!address.fullName && !!address.phone && !!address.street && !!address.extNumber &&
     !!address.suburb && !!address.city && !!address.stateCode && /^\d{5}$/.test(address.postalCode);
   const canSubmit =
-    !!file && !submitting && (asksAddress ? addressComplete && !!shippingMethod : canSendDeposit);
+    !!file && !submitting && (asksAddress ? addressComplete && !!shippingMethod : actionable);
   // What is still missing, in the order she fills it in: it is shown wherever the
   // button is off, so she never has to guess why.
   const missing = asksAddress && !addressComplete
@@ -128,18 +130,14 @@ export default function ApartadoPage({ params }: { params: Promise<{ token: stri
     setSubmitting(true);
     setSubmitError(null);
     try {
+      const shipping = covered
+        ? { email: email || undefined }
+        : { shippingAddress: address, shippingMethod, email: email || undefined };
       const next = settling
-        ? await orderLinkService.submitBalance(token, {
-            file,
-            shippingAddress: address,
-            shippingMethod,
-            email: email || undefined,
-          })
+        ? await orderLinkService.submitBalance(token, { file, ...shipping })
         : await orderLinkService.submitDepositReceipt(
             token,
-            paysFull
-              ? { file, plan: "FULL", shippingAddress: address, shippingMethod, email: email || undefined }
-              : { file, plan: "DEPOSIT" }
+            paysFull ? { file, plan: "FULL", ...shipping } : { file, plan: "DEPOSIT" }
           );
       setSummary(next);
       setFile(null);
@@ -160,6 +158,8 @@ export default function ApartadoPage({ params }: { params: Promise<{ token: stri
       </h1>
 
       <ClientProgress status={s.status} />
+
+      {s.shipment && <ShipmentNotice group={s.shipment} orderNumber={s.orderNumber} />}
 
       {actionable ? (
         <>
@@ -224,12 +224,16 @@ export default function ApartadoPage({ params }: { params: Promise<{ token: stri
                 checked={plan === "FULL"}
                 onSelect={() => setPlan("FULL")}
                 title="Pagar todo, con el envío incluido"
-                detail="Ya no tienes nada que liquidar: eliges tu envío y das tu dirección ahora."
-                amount="Prendas + envío"
+                detail={
+                  covered
+                    ? `Ya no tienes nada que liquidar: el envío ya lo cubre ${s.shipment?.coveredBy ?? "tu otro pedido"}.`
+                    : "Ya no tienes nada que liquidar: eliges tu envío y das tu dirección ahora."
+                }
+                amount={covered ? "Solo tus prendas" : "Prendas + envío"}
               />
             </fieldset>
           </Step>
-          {paysFull && (
+          {paysFull && !covered && (
             <Step n={2} title="Dónde enviamos tu pedido" hint="Con estos datos preparamos tu envío.">
               <BalanceForm
                 address={address}
@@ -246,7 +250,7 @@ export default function ApartadoPage({ params }: { params: Promise<{ token: stri
             </Step>
           )}
           <Step
-            n={paysFull ? 3 : 2}
+            n={paysFull && !covered ? 3 : 2}
             title={paysFull ? "Transfiere el total" : "Transfiere tu anticipo"}
             hint="Copia el monto y la CLABE en la app de tu banco."
           >
@@ -255,7 +259,10 @@ export default function ApartadoPage({ params }: { params: Promise<{ token: stri
               {s.discountTotal > 0 && <Row label="Descuento" value={`-${money(s.discountTotal, s.currency)}`} />}
               {paysFull ? (
                 <>
-                  <Row label="Envío" value={method ? money(shippingPrice, s.currency) : "Elígelo arriba"} />
+                  <Row
+                    label="Envío"
+                    value={covered ? "Ya cubierto" : method ? money(shippingPrice, s.currency) : "Elígelo arriba"}
+                  />
                   <Row label="Total a transferir" value={knownAmount === null ? "—" : money(knownAmount, s.currency)} strong />
                 </>
               ) : (
@@ -268,7 +275,7 @@ export default function ApartadoPage({ params }: { params: Promise<{ token: stri
               bank={s.bankDetails}
             />
           </Step>
-          <Step n={paysFull ? 4 : 3} title="Sube tu comprobante">
+          <Step n={paysFull && !covered ? 4 : 3} title="Sube tu comprobante">
             <ReceiptUpload file={file} onChange={setFile} disabled={submitting} />
           </Step>
         </>
@@ -276,34 +283,39 @@ export default function ApartadoPage({ params }: { params: Promise<{ token: stri
 
       {settling && (
         <>
-          <Step n={1} title="Dónde enviamos tu pedido" hint="Con estos datos preparamos tu envío.">
-            <BalanceForm
-              address={address}
-              onAddressChange={setAddress}
-              shippingMethod={shippingMethod}
-              onShippingMethodChange={(code, m) => {
-                setShippingMethod(code);
-                setMethod(m);
-              }}
-              needsEmail={!s.hasEmail}
-              email={email}
-              onEmailChange={setEmail}
-            />
-          </Step>
-          <Step n={2} title="Tu total">
+          {!covered && (
+            <Step n={1} title="Dónde enviamos tu pedido" hint="Con estos datos preparamos tu envío.">
+              <BalanceForm
+                address={address}
+                onAddressChange={setAddress}
+                shippingMethod={shippingMethod}
+                onShippingMethodChange={(code, m) => {
+                  setShippingMethod(code);
+                  setMethod(m);
+                }}
+                needsEmail={!s.hasEmail}
+                email={email}
+                onEmailChange={setEmail}
+              />
+            </Step>
+          )}
+          <Step n={covered ? 1 : 2} title="Tu total">
             <dl className="space-y-1 border border-sand bg-paper p-4 text-sm">
               <Row label="Subtotal" value={money(s.subtotal, s.currency)} />
               {s.discountTotal > 0 && <Row label="Descuento" value={`-${money(s.discountTotal, s.currency)}`} />}
               <Row label="Anticipo ya pagado" value={`-${money(s.deposit, s.currency)}`} />
               {s.lateFee > 0 && <Row label="Recargo por días de retraso" value={money(s.lateFee, s.currency)} />}
-              <Row label="Envío" value={method ? money(shippingPrice, s.currency) : "Elígelo arriba"} />
+              <Row
+                label="Envío"
+                value={covered ? "Ya cubierto" : method ? money(shippingPrice, s.currency) : "Elígelo arriba"}
+              />
               <div className="mt-2 border-t border-ink pt-2">
                 <Row label="Total a transferir" value={knownAmount === null ? "—" : money(knownAmount, s.currency)} strong />
               </div>
             </dl>
           </Step>
           {showBank && s.bankDetails && (
-            <Step n={3} title="Transfiere" hint="Copia el monto y la CLABE en la app de tu banco.">
+            <Step n={covered ? 2 : 3} title="Transfiere" hint="Copia el monto y la CLABE en la app de tu banco.">
               <TransferCard
                 amount={knownAmount === null ? null : money(knownAmount, s.currency)}
                 plainAmount={knownAmount === null ? null : plainAmount(knownAmount)}
@@ -311,7 +323,7 @@ export default function ApartadoPage({ params }: { params: Promise<{ token: stri
               />
             </Step>
           )}
-          <Step n={showBank ? 4 : 3} title="Sube tu comprobante">
+          <Step n={(showBank ? 4 : 3) - (covered ? 1 : 0)} title="Sube tu comprobante">
             <ReceiptUpload file={file} onChange={setFile} disabled={submitting} />
           </Step>
         </>
@@ -340,6 +352,25 @@ export default function ApartadoPage({ params }: { params: Promise<{ token: stri
         </>
       )}
     </div>
+  );
+}
+
+/** Envío conjunto: dice con qué pedido sale, y que el otro espera. */
+function ShipmentNotice({ group, orderNumber }: { group: OrderLinkShipmentGroup; orderNumber: string }) {
+  const me = group.members.find((m) => m.orderNumber === orderNumber);
+  const others = group.members.filter((m) => m.orderNumber !== orderNumber);
+  if (!others.length) return null;
+  const list = others.map((m) => m.orderNumber).join(", ");
+  return (
+    <p className="mt-6 border border-sand bg-paper p-4 text-sm leading-relaxed text-ink">
+      <span className="font-bold">Envío conjunto.</span>{" "}
+      {me?.isBase
+        ? `Tu pedido sale en el mismo paquete que ${list}, con un solo envío. Esperamos a que todos estén listos y pagados para mandarlos juntos.`
+        : `Tu pedido se enviará junto con ${list}, con un solo envío. ${list} espera a que este esté listo y pagado para salir juntos.`}
+      {group.shippingCovered
+        ? ` El envío ya lo cubre ${group.coveredBy ?? "otro de tus pedidos"}: aquí no necesitas dirección.`
+        : " El envío lo pagas una sola vez, con el primero de tus pedidos que liquides."}
+    </p>
   );
 }
 

@@ -23,6 +23,17 @@ export interface OrderLinkRules {
   forfeitAfterDays: number;
 }
 
+/** Envío conjunto: los pedidos de la misma clienta que salen en un solo paquete. */
+export interface OrderLinkShipmentGroup {
+  members: { orderNumber: string; pieces: number; isBase: boolean; paid: boolean }[];
+  pieces: number;
+  maxPieces: number;
+  /** Otro pedido del paquete ya pagó el envío: aquí no se pide dirección ni se cobra envío. */
+  shippingCovered: boolean;
+  coveredBy?: string;
+  allPaid: boolean;
+}
+
 /** `GET /store/orders/link/:token` (amounts in decimal pesos). */
 export interface OrderLinkSummary {
   orderNumber: string;
@@ -49,6 +60,8 @@ export interface OrderLinkSummary {
   payments: OrderLinkPayment[];
   /** True once her approved transfers cover items + shipping (she paid everything up front). */
   fullyPaid: boolean;
+  /** `null` (o ausente, con una API anterior) cuando el pedido sale solo. */
+  shipment?: OrderLinkShipmentGroup | null;
 }
 
 /** What she pays with her first transfer: the deposit, or everything with the shipping included. */
@@ -65,7 +78,8 @@ export interface SubmitDepositInput {
 
 export interface SubmitBalanceInput {
   file: File;
-  shippingAddress: ShippingAddress;
-  shippingMethod: string;
+  /** Se omiten cuando el envío ya lo cubre otro pedido del paquete. */
+  shippingAddress?: ShippingAddress;
+  shippingMethod?: string;
   email?: string;
 }
