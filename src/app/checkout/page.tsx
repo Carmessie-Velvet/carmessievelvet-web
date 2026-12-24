@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { ADDRESS_NUMBER_MAX_LENGTH } from "@/lib/address-limits";
 import { useCart } from "@/context/cart-context";
 import { useAuth } from "@/context/auth-context";
 import { useAuthModal } from "@/context/auth-modal-context";
@@ -12,8 +13,7 @@ import { addressService } from "@/services/address-service";
 import { productService } from "@/services/product-service";
 import { userService } from "@/services/user-service";
 import { locationService } from "@/services/location-service";
-import { getErrorMessage } from "@/lib/get-error-message";
-import { ApiError } from "@/lib/api-client";
+import { getOrderErrorMessage } from "@/lib/order-error-message";
 import { formatCurrency } from "@/lib/format-currency";
 import { cartItemKey } from "@/lib/cart-item-key";
 import { formatVariantMeta } from "@/lib/format-variant-meta";
@@ -346,26 +346,7 @@ export default function CheckoutPage() {
       });
       setOrder(result);
     } catch (err) {
-      // Two different 404s can come out of this call — a shipping method
-      // retired/repriced away, or (new) a saved address deleted from another
-      // tab/device between page load and submit. Neither raw English string
-      // is worth showing a Spanish-speaking shopper, and they need different
-      // fixes (reload the catalog vs. pick another address), so tell them
-      // apart by message content rather than lumping both under one status.
-      const isAddressNotFound =
-        err instanceof ApiError && /shipping address/i.test(err.message);
-      setError(
-        getErrorMessage(err, "No se pudo crear el pedido.", {
-          404: isAddressNotFound
-            ? "Esa dirección ya no está disponible. Elige otra o agrega una nueva."
-            : "El método de envío que elegiste ya no está disponible. Recarga la página para ver las opciones actuales.",
-          // Belt-and-suspenders: the client-side gate above should already
-          // keep a shopper from reaching this call while closed, but a
-          // stale fetch or an admin closing the store mid-checkout can still
-          // race past it — the backend has the final word either way.
-          403: "La tienda no está aceptando pedidos en este momento. Recarga la página para ver el horario actual.",
-        })
-      );
+      setError(getOrderErrorMessage(err, items));
     } finally {
       setIsSubmitting(false);
     }
@@ -519,6 +500,7 @@ export default function CheckoutPage() {
                   />
                   <FormField
                     id="extNumber"
+                    maxLength={ADDRESS_NUMBER_MAX_LENGTH}
                     label="Núm. exterior"
                     autoComplete="off"
                     enterKeyHint="next"
@@ -529,6 +511,8 @@ export default function CheckoutPage() {
                 </div>
                 <FormField
                   id="intNumber"
+                  maxLength={ADDRESS_NUMBER_MAX_LENGTH}
+                  hint="Máximo 20 caracteres. Lo demás va en Referencia."
                   label="Núm. interior / depto (opcional)"
                   autoComplete="address-line2"
                   enterKeyHint="next"
@@ -748,6 +732,7 @@ export default function CheckoutPage() {
               onCodeChange={(value) => {
                 setCouponCode(value);
                 setCouponPreview(null);
+                setError(null);
               }}
               onValidate={handleValidateCoupon}
               isValidating={isValidatingCoupon}
@@ -780,6 +765,7 @@ export default function CheckoutPage() {
         busy={isSubmitting}
         label="Continuar al pago"
         busyLabel="Procesando…"
+        message={error}
       />
     </div>
   );

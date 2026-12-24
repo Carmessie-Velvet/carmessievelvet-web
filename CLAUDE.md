@@ -80,6 +80,11 @@ Una clienta creyó haber comprado con una tarjeta vencida. Ahora un cobro que no
 - **`/checkout/completar?pedido=<folio>`** (botón del correo, del pedido y de `/checkout/retorno`) pide `POST /store/orders/resume-payment` con folio + correo. El correo llega por `sessionStorage` (`lib/resume-payment.ts`) o por la sesión; desde el enlace del correo se escribe. **Nunca va en la URL.**
 - **La regla de quién puede pagar la decide el API** (`state`: `PAYABLE`, `STORE_CLOSED`, `IN_PROCESS`, `PAID`, `EXPIRED`, `ALREADY_BOUGHT`); aquí solo se muestra. `PendingPaymentNotice` (en `OrderDetailCard`) no pinta nada si la llamada falla, así que la web puede salir antes que el API sin romper nada (la página de completar sí mostraría el error).
 
+### Errores al crear el pedido (2026-12-24)
+
+- **Número exterior e interior: máximo 20 caracteres** (`lib/address-limits.ts`, en el checkout, las direcciones de la cuenta y el saldo de un apartado). La columna del API es `varchar(20)` y el DTO no lo valida: uno más largo da un `500 Internal server error` y no se crea el pedido. El interior se autocompleta con `address-line2`, que suele ser texto largo.
+- **`lib/order-error-message.ts`** traduce los rechazos de `POST /orders` (pieza agotada o que cambió, cupón, método de envío, dirección, tienda cerrada); uno desconocido muestra su número. En celular el mensaje sale también sobre el botón de la `PayBar`.
+
 ### Ventana de compra (horario de pedidos)
 
 Qué días la tienda acepta pedidos es **configurable desde el admin** (`PATCH /settings`, campo `closedDays`, `[]` por defecto = abierto todos los días) — no un horario fijo hardcodeado en el frontend. `src/types/store-status.ts` + `src/services/store-status-service.ts` (`GET /store/status`, público) traen el estado resuelto de "hoy" (`open`, `closedDays`, `nextOpenAt`/`opensIn` cuando está cerrado). `src/lib/purchase-window.ts` sólo hace la matemática de cuenta regresiva encima de eso:

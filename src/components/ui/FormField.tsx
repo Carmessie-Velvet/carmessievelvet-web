@@ -3,11 +3,13 @@ import type { InputHTMLAttributes, Ref } from "react";
 interface FormFieldProps extends InputHTMLAttributes<HTMLInputElement> {
   label: string;
   error?: string;
+  /** Short help under the field, e.g. a length limit. */
+  hint?: string;
   /** Ref to the `<input>` itself (the wrapper div is what `ref` would reach). */
   inputRef?: Ref<HTMLInputElement>;
 }
 
-export function FormField({ label, error, id, inputRef, ...props }: FormFieldProps) {
+export function FormField({ label, error, hint, id, inputRef, ...props }: FormFieldProps) {
   return (
     <div className="flex flex-col gap-1.5">
       <label
@@ -23,6 +25,7 @@ export function FormField({ label, error, id, inputRef, ...props }: FormFieldPro
         aria-invalid={!!error}
         {...props}
       />
+      {hint && <p className="text-xs text-ink-muted">{hint}</p>}
       {error && <p className="text-xs text-velvet">{error}</p>}
     </div>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ADDRESS_NUMBER_MAX_LENGTH } from "@/lib/address-limits";
 import { addressService } from "@/services/address-service";
 import { locationService } from "@/services/location-service";
 import { ApiError } from "@/lib/api-client";
@@ -349,6 +350,7 @@ function AddressForm({
         />
         <FormField
           id="addr-extNumber"
+          maxLength={ADDRESS_NUMBER_MAX_LENGTH}
           label="Núm. exterior"
           required
           value={form.extNumber}
@@ -357,6 +359,8 @@ function AddressForm({
       </div>
       <FormField
         id="addr-intNumber"
+        maxLength={ADDRESS_NUMBER_MAX_LENGTH}
+        hint="Máximo 20 caracteres. Lo demás va en Referencia."
         label="Núm. interior / depto (opcional)"
         value={form.intNumber}
         onChange={(e) => update("intNumber", e.target.value)}
