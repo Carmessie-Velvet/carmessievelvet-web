@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ADDRESS_NUMBER_MAX_LENGTH } from "@/lib/address-limits";
 import { FormField } from "@/components/ui/FormField";
 import { formatCurrency } from "@/lib/format-currency";
 import { locationService } from "@/services/location-service";
@@ -97,9 +98,9 @@ export function BalanceForm({
       <FormField id="postalCode" label="Código postal" inputMode="numeric" maxLength={5} autoComplete="postal-code" required value={address.postalCode} error={cpNotFound && /^\d{5}$/.test(address.postalCode) ? "No encontramos ese código postal." : undefined} onChange={(e) => update("postalCode", e.target.value.replace(/\D/g, ""))} />
       <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-4">
         <FormField id="street" label="Calle" autoComplete="address-line1" required value={address.street} onChange={(e) => update("street", e.target.value)} />
-        <FormField id="extNumber" label="Núm. exterior" required value={address.extNumber} onChange={(e) => update("extNumber", e.target.value)} />
+        <FormField id="extNumber" maxLength={ADDRESS_NUMBER_MAX_LENGTH} label="Núm. exterior" required value={address.extNumber} onChange={(e) => update("extNumber", e.target.value)} />
       </div>
-      <FormField id="intNumber" label="Núm. interior / depto (opcional)" value={address.intNumber ?? ""} onChange={(e) => update("intNumber", e.target.value)} />
+      <FormField id="intNumber" maxLength={ADDRESS_NUMBER_MAX_LENGTH} hint="Máximo 20 caracteres. Lo demás va en Referencia." label="Núm. interior / depto (opcional)" value={address.intNumber ?? ""} onChange={(e) => update("intNumber", e.target.value)} />
       <FormField id="suburb" label="Colonia" list="suburb-options" required value={address.suburb} onChange={(e) => update("suburb", e.target.value)} />
       <datalist id="suburb-options">
         {(/^\d{5}$/.test(address.postalCode) ? suburbs : []).map((s) => (
