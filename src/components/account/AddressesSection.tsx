@@ -351,6 +351,7 @@ function AddressForm({
           id="addr-extNumber"
           label="Núm. exterior"
           required
+          maxLength={100}
           value={form.extNumber}
           onChange={(e) => update("extNumber", e.target.value)}
         />
@@ -358,6 +359,7 @@ function AddressForm({
       <FormField
         id="addr-intNumber"
         label="Núm. interior / depto (opcional)"
+        maxLength={100}
         value={form.intNumber}
         onChange={(e) => update("intNumber", e.target.value)}
       />

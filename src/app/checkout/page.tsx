@@ -519,6 +519,7 @@ export default function CheckoutPage() {
                   />
                   <FormField
                     id="extNumber"
+                    maxLength={100}
                     label="Núm. exterior"
                     autoComplete="off"
                     enterKeyHint="next"
@@ -530,7 +531,10 @@ export default function CheckoutPage() {
                 <FormField
                   id="intNumber"
                   label="Núm. interior / depto (opcional)"
-                  autoComplete="address-line2"
+                  // No `address-line2`: el navegador metía ahí la colonia o la
+                  // referencia, casi siempre más larga que un número interior.
+                  autoComplete="off"
+                  maxLength={100}
                   enterKeyHint="next"
                   value={address.intNumber}
                   onChange={(e) => updateAddress("intNumber", e.target.value)}
