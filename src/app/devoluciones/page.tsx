@@ -23,7 +23,7 @@ export default function DevolucionesPage() {
           ¿Cómo solicito un cambio o reembolso?
         </h2>
         <p className="mb-4">
-          Solo aplica una vez que tu pedido fue entregado. Completa el formulario con tu número de
+          Solo aplica una vez que recibiste tu pedido. Completa el formulario con tu número de
           pedido, el correo con el que compraste y el motivo — te respondemos en un plazo de 24 a
           48 horas con los pasos a seguir.
         </p>
